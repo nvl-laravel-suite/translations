@@ -32,8 +32,8 @@ use Nvl\Translations\Support\TranslationValueHash;
  *
  * @phpstan-type ArtifactWrite array{path:string,content:string,target_root:string}
  * @phpstan-type ArtifactDelete array{path:string,target_root:string}
+ * @phpstan-type ExportResult array{scopes:int,locales:int,files:int,deleted:int,target:string,paths:list<string>,deleted_paths:list<string>}
  * @phpstan-type CompiledArtifacts array{
- * written:int,
  * deleted:int,
  * writes:list<ArtifactWrite>,
  * deletes:list<ArtifactDelete>,
@@ -52,9 +52,15 @@ final class TranslationExporter
         private readonly TranslationArtifactWriter $artifactWriter,
     ) {}
 
-    /** @param list<string>|TranslationSelection $scopeTokens
+    /**
+     * Resave the selection, optionally deleting stale artifacts in the same batch.
+     *
+     * Every export first synchronizes the authoritative source files into the catalog, so the actor needs the
+     * `synchronize` ability in addition to `export` (and `prune` when pruning).
+     *
+     * @param  list<string>|TranslationSelection  $scopeTokens
      * @param  list<string>|null  $locales
-     * @return array{scopes:int,locales:int,files:int,deleted:int,target:string,paths:list<string>}
+     * @return ExportResult
      */
     public function export(Authenticatable|SystemActor $actor, array|TranslationSelection $scopeTokens = [], ?array $locales = null, string $format = 'both', string $target = 'source', bool $prune = false, bool $dryRun = false): array
     {
@@ -62,11 +68,40 @@ final class TranslationExporter
         if ($prune) {
             $this->workspace->authorize($actor, TranslationsAbility::Prune);
         }
+
+        return $this->run($actor, $scopeTokens, $locales, $format, $target, $prune, true, $dryRun);
+    }
+
+    /**
+     * Delete stale artifacts of the selection without rewriting current files or changing row sync state.
+     *
+     * The same source synchronization as export runs first, so a source file that was never imported is not
+     * treated as stale. Requires the `export`, `prune` and `synchronize` abilities.
+     *
+     * @param  list<string>|TranslationSelection  $scopeTokens
+     * @param  list<string>|null  $locales
+     * @return ExportResult
+     */
+    public function prune(Authenticatable|SystemActor $actor, array|TranslationSelection $scopeTokens = [], ?array $locales = null, string $format = 'both', string $target = 'source', bool $dryRun = false): array
+    {
+        $this->workspace->authorize($actor, TranslationsAbility::Export);
+        $this->workspace->authorize($actor, TranslationsAbility::Prune);
+
+        return $this->run($actor, $scopeTokens, $locales, $format, $target, true, false, $dryRun);
+    }
+
+    /**
+     * @param  list<string>|TranslationSelection  $scopeTokens
+     * @param  list<string>|null  $locales
+     * @return ExportResult
+     */
+    private function run(Authenticatable|SystemActor $actor, array|TranslationSelection $scopeTokens, ?array $locales, string $format, string $target, bool $prune, bool $resave, bool $dryRun): array
+    {
         if (! $dryRun && (new TranslationEntry)->getConnection()->transactionLevel() !== 0) {
             throw new TranslationsException('Translation export must start outside an existing catalog database transaction.');
         }
         $selection = TranslationSelection::resolve($scopeTokens, $format);
-        $result = $this->lock->execute('export', (new TranslationEntry)->getConnection(), function () use ($actor, $selection, $locales, $target, $prune, $dryRun): array {
+        $result = $this->lock->execute('export', (new TranslationEntry)->getConnection(), function () use ($actor, $selection, $locales, $target, $prune, $resave, $dryRun): array {
             $connection = (new TranslationEntry)->getConnection();
             if ($dryRun) {
                 $connection->beginTransaction();
@@ -77,7 +112,7 @@ final class TranslationExporter
                     throw new TranslationsException('Translation export stopped because the authoritative source read was incomplete: '.implode(' ', $import['warnings']));
                 }
 
-                return $this->write($selection, $locales, $target, $prune, $dryRun);
+                return $this->write($selection, $locales, $target, $prune, $dryRun, $resave);
             } finally {
                 if ($dryRun) {
                     $connection->rollBack();
@@ -94,8 +129,10 @@ final class TranslationExporter
     /**
      * Export selected scopes and formats to a configured named destination.
      *
+     * Only files whose content changes are written and reported; without $resave only stale files are deleted.
+     *
      * @param  list<string>|null  $locales
-     * @return array{scopes:int,locales:int,files:int,deleted:int,target:string,paths:list<string>}
+     * @return ExportResult
      */
     private function write(
         TranslationSelection $selection,
@@ -103,6 +140,7 @@ final class TranslationExporter
         string $target,
         bool $prune,
         bool $dryRun,
+        bool $resave = true,
     ): array {
         $scopes = $this->scopeResolver->resolveScopes($selection->scopeTokens);
         $targetRoots = $this->scopeResolver->resolveExportPaths($scopes, $target);
@@ -110,10 +148,9 @@ final class TranslationExporter
             $this->paths->assertTree($targetRoot);
         }
         $selectedLocales = $this->normalizeLocales($locales);
-        $filesWritten = 0;
         $filesDeleted = 0;
         $localesTouched = [];
-        $synchronizeSource = trim($target) === '' || trim($target) === 'source';
+        $synchronizeSource = $resave && (trim($target) === '' || trim($target) === 'source');
         $writes = [];
         $deletes = [];
         $rowsToSynchronize = new Collection;
@@ -140,7 +177,6 @@ final class TranslationExporter
                         $prune,
                         $synchronizeSource,
                     );
-                    $filesWritten += $php['written'];
                     $filesDeleted += $php['deleted'];
                     $writes = [...$writes, ...$php['writes']];
                     $deletes = [...$deletes, ...$php['deletes']];
@@ -155,7 +191,6 @@ final class TranslationExporter
                         $prune,
                         $synchronizeSource,
                     );
-                    $filesWritten += $json['written'];
                     $filesDeleted += $json['deleted'];
                     $writes = [...$writes, ...$json['writes']];
                     $deletes = [...$deletes, ...$json['deletes']];
@@ -164,7 +199,12 @@ final class TranslationExporter
             }
         }
 
+        if (! $resave) {
+            $writes = [];
+        }
+
         $this->artifactWriter->validatePlan($writes, $deletes);
+        $writes = $this->artifactWriter->changedWrites($writes);
 
         if (! $dryRun) {
             $this->artifactWriter->apply($writes, $deletes);
@@ -177,10 +217,11 @@ final class TranslationExporter
         return [
             'scopes' => count($scopes),
             'locales' => count($localesTouched),
-            'files' => $filesWritten,
+            'files' => count($writes),
             'deleted' => $filesDeleted,
             'target' => trim($target) === '' ? 'source' : trim($target),
             'paths' => array_column($writes, 'path'),
+            'deleted_paths' => array_column($deletes, 'path'),
         ];
     }
 
@@ -273,7 +314,6 @@ final class TranslationExporter
             : [];
 
         return [
-            'written' => count($writes),
             'deleted' => count($deletes),
             'writes' => $writes,
             'deletes' => $deletes,
@@ -305,7 +345,6 @@ final class TranslationExporter
         if ($rows->isEmpty()) {
             if ($prune && File::exists($targetPath)) {
                 return [
-                    'written' => 0,
                     'deleted' => 1,
                     'writes' => [],
                     'deletes' => [[
@@ -317,7 +356,6 @@ final class TranslationExporter
             }
 
             return [
-                'written' => 0,
                 'deleted' => 0,
                 'writes' => [],
                 'deletes' => [],
@@ -341,7 +379,6 @@ final class TranslationExporter
         );
 
         return [
-            'written' => 1,
             'deleted' => 0,
             'writes' => [[
                 'path' => $targetPath,

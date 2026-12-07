@@ -10,7 +10,7 @@ use Nvl\Translations\Services\TranslationExporter;
 use Nvl\Translations\Support\TranslationSelection;
 
 /**
- * Removes stale translation artifacts only after an explicit force flag.
+ * Removes stale translation artifacts only after an explicit force flag, without resaving current files.
  */
 final class TranslationsPruneCommand extends Command
 {
@@ -59,12 +59,11 @@ final class TranslationsPruneCommand extends Command
         }
 
         $selection = new TranslationSelection($scopes, $format, (array) $this->option('group-prefix'));
-        $result = $action->export(
+        $result = $action->prune(
             SystemActor::Background,
             $selection,
             locales: $locales === [] ? null : $locales,
             target: $target,
-            prune: true,
             dryRun: $dryRun,
         );
 
@@ -73,6 +72,10 @@ final class TranslationsPruneCommand extends Command
             $dryRun ? 'Would prune' : 'Pruned',
             $result['deleted'],
         ));
+
+        foreach ($result['deleted_paths'] as $path) {
+            $this->line($path);
+        }
 
         return self::SUCCESS;
     }

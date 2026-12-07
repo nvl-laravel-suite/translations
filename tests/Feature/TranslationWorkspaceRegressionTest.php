@@ -21,6 +21,7 @@ use Nvl\Support\Enums\SystemActor;
 use Nvl\Translations\Definitions\Tables\TranslationsTables;
 use Nvl\Translations\Enums\TranslationSyncStatus;
 use Nvl\Translations\Exceptions\InvalidTranslationInputException;
+use Nvl\Translations\Exceptions\TranslationConflictException;
 use Nvl\Translations\Exceptions\TranslationsException;
 use Nvl\Translations\Exceptions\TranslationWorkspaceLockedException;
 use Nvl\Translations\Models\TranslationEntry;
@@ -514,7 +515,8 @@ test('exports neither replace nor back up artifacts whose content is unchanged',
 
     $repeated = app(TranslationExporter::class)->export(SystemActor::Background, ['app'], null, 'json', 'generated');
 
-    expect($repeated['files'])->toBe(1)
+    expect($repeated['files'])->toBe(0)
+        ->and($repeated['paths'])->toBe([])
         ->and(fileinode($artifact))->toBe($inode)
         ->and(File::isDirectory($this->regressionRoot.'/backups'))->toBeFalse();
 
@@ -523,6 +525,51 @@ test('exports neither replace nor back up artifacts whose content is unchanged',
 
     expect(File::get($artifact))->toContain('Save now')
         ->and(File::allFiles($this->regressionRoot.'/backups'))->toHaveCount(1);
+});
+
+test('prune deletes only stale files without resaving current catalogs or publishing pending edits', function (): void {
+    $catalog = "<?php\n\n// Hand-maintained layout.\nreturn ['title' => 'Title'];\n";
+    $stale = $this->regressionSource.'/en/old.php';
+    File::ensureDirectoryExists($this->regressionSource.'/en');
+    File::put($this->regressionSource.'/en/messages.php', $catalog);
+    File::put($stale, "<?php\n\nreturn [];\n");
+    app(TranslationImporter::class)->import(SystemActor::Background, ['app'], 'php');
+    $entry = TranslationEntry::query()->sole();
+    app(TranslationCatalog::class)->update(SystemActor::Background, $entry, ['value' => 'Pending', 'expected_revision' => $entry->revision]);
+
+    $this->artisan('nvl:translations:prune', ['--scope' => ['app'], '--format' => 'php', '--dry-run' => true])
+        ->expectsOutputToContain('Would prune 1 stale translation files.')
+        ->expectsOutputToContain($stale)
+        ->assertSuccessful();
+    expect(File::exists($stale))->toBeTrue();
+
+    $this->artisan('nvl:translations:prune', ['--scope' => ['app'], '--format' => 'php', '--force' => true])
+        ->expectsOutputToContain('Pruned 1 stale translation files.')
+        ->assertSuccessful();
+
+    expect(File::exists($stale))->toBeFalse()
+        ->and(File::get($this->regressionSource.'/en/messages.php'))->toBe($catalog)
+        ->and($entry->fresh()?->value)->toBe('Pending')
+        ->and($entry->fresh()?->sync_status)->toBe(TranslationSyncStatus::Edited);
+});
+
+test('imports treat a differing value without a known source baseline as a conflict', function (): void {
+    File::put($this->regressionSource.'/en.json', '{"Save":"Save"}');
+    app(TranslationImporter::class)->import(SystemActor::Background, ['app'], 'json');
+    TranslationEntry::query()->toBase()->update(['value' => 'Adopted', 'source_hash' => null]);
+    config(['nvl-translations.import.conflict_strategy' => 'fail']);
+
+    expect(fn () => app(TranslationImporter::class)->import(SystemActor::Background, ['app'], 'json'))
+        ->toThrow(TranslationConflictException::class)
+        ->and(TranslationEntry::query()->sole()->value)->toBe('Adopted');
+
+    config(['nvl-translations.import.conflict_strategy' => 'prefer_database']);
+    app(TranslationImporter::class)->import(SystemActor::Background, ['app'], 'json');
+
+    $entry = TranslationEntry::query()->sole();
+
+    expect($entry->value)->toBe('Adopted')
+        ->and($entry->sync_status)->toBe(TranslationSyncStatus::Conflict);
 });
 
 test('application exports cannot address the nested vendor directory as a locale', function (string $locale): void {

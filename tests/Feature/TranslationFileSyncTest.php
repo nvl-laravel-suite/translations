@@ -22,6 +22,7 @@ use Nvl\Translations\Exceptions\TranslationsException;
 use Nvl\Translations\Exceptions\TranslationWorkspaceLockedException;
 use Nvl\Translations\Models\TranslationEntry;
 use Nvl\Translations\Services\ConfiguredTranslationsAuthorization;
+use Nvl\Translations\Services\TranslationArtifactWriter;
 use Nvl\Translations\Services\TranslationCatalog;
 use Nvl\Translations\Services\TranslationExporter;
 use Nvl\Translations\Services\TranslationImporter;
@@ -455,6 +456,66 @@ test('path guards reject symlink escapes and workspace locks reject concurrent s
     } finally {
         $lock->release();
     }
+});
+
+test('a symlinked configured root such as shared deployment storage is resolved while links below it stay rejected', function (): void {
+    $sharedStorage = $this->translationSyncRoot.'/shared-storage';
+    File::ensureDirectoryExists($sharedStorage);
+    File::ensureDirectoryExists($this->translationSyncRoot.'/outside');
+    symlink($sharedStorage, $this->translationSyncRoot.'/storage');
+    symlink($this->translationSyncRoot.'/outside', $sharedStorage.'/escape');
+    config()->set('nvl-translations.backup.directory', $this->translationSyncRoot.'/storage/translations/backups');
+    $guard = app(TranslationPathGuard::class);
+
+    File::put($this->translationSource.'/en.json', '{"Save":"Save"}');
+    app(TranslationExporter::class)->export(SystemActor::Background, ['app'], null, 'json', 'generated');
+    File::put($this->translationSource.'/en.json', '{"Save":"Save now"}');
+    $result = app(TranslationExporter::class)->export(SystemActor::Background, ['app'], null, 'json', 'generated');
+
+    expect($result['files'])->toBe(1)
+        ->and(File::allFiles($sharedStorage.'/translations/backups'))->toHaveCount(1)
+        ->and($guard->root($this->translationSyncRoot.'/storage/translations'))->toBe($sharedStorage.'/translations')
+        ->and(fn () => $guard->child($this->translationSyncRoot.'/storage', 'escape', 'en.json'))
+        ->toThrow(TranslationsException::class, 'symbolic link')
+        ->and(fn () => $guard->assertWithinRoot($this->translationSyncRoot.'/storage', $sharedStorage.'/escape/en.json'))
+        ->toThrow(TranslationsException::class, 'symbolic link')
+        ->and(fn () => $guard->assertWithinRoot($this->translationSource, $this->translationTarget.'/en.json'))
+        ->toThrow(TranslationsException::class, 'escapes its configured root');
+});
+
+test('artifact batches preserve file permissions and restore replaced files after a later failure', function (): void {
+    $writer = app(TranslationArtifactWriter::class);
+    $root = $this->translationTarget;
+    $kept = $root.'/en/messages.php';
+    $locked = $root.'/bg/messages.php';
+    File::ensureDirectoryExists(dirname($kept));
+    File::ensureDirectoryExists(dirname($locked));
+    File::put($kept, "<?php\n\nreturn ['a' => 'Original'];\n");
+    File::put($locked, "<?php\n\nreturn ['b' => 'Locked'];\n");
+    chmod($kept, 0640);
+
+    $writer->apply([['path' => $kept, 'content' => "<?php\n\nreturn ['a' => 'Changed'];\n", 'target_root' => $root]], []);
+
+    expect(fileperms($kept) & 0777)->toBe(0640);
+
+    if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+        $this->markTestSkipped('A read-only directory does not block deletion for root.');
+    }
+
+    chmod(dirname($locked), 0555);
+
+    try {
+        expect(fn () => $writer->apply(
+            [['path' => $kept, 'content' => "<?php\n\nreturn ['a' => 'Lost'];\n", 'target_root' => $root]],
+            [['path' => $locked, 'target_root' => $root]],
+        ))->toThrow(TranslationsException::class, 'Failed to delete translation file');
+    } finally {
+        chmod(dirname($locked), 0755);
+    }
+
+    expect(File::get($kept))->toBe("<?php\n\nreturn ['a' => 'Changed'];\n")
+        ->and(fileperms($kept) & 0777)->toBe(0640)
+        ->and(File::exists($locked))->toBeTrue();
 });
 
 test('doctor and status commands report a healthy standalone workspace', function (): void {

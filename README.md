@@ -1,6 +1,6 @@
 # NVL Translations
 
-Native Laravel 13 translation catalog scanning, editing, import and export. Requires PHP 8.4 and `nvl/core:^7.0`; `nvl/ownership:^7.0` optionally isolates owner copy overrides. Use `nvl/translatable` for localized Eloquent content.
+Native Laravel 13 translation catalog scanning, editing, import and export. Requires PHP 8.4 and `nvl/core:^7.3`; `nvl/ownership:^7.0` optionally isolates owner copy overrides. Use `nvl/translatable` for localized Eloquent content.
 Eloquent actors are reloaded from their class-defined canonical storage before source-workspace policies inspect them. Dirty keys, altered storage, detached actors and unavailable rows reject; caller attributes and loaded relations do not carry policy privileges. These entry points retain their persisted Eloquent-actor requirement; the host policy still decides access. Explicit system actors remain subject to that policy.
 
 
@@ -156,7 +156,7 @@ Conflict strategies:
 
 Missing configured directories are reported and skipped. A successfully read selected format marks rows absent from that source as missing; parse errors never cause missing markers.
 
-PHP catalog loading is output-buffered: a catalog that emits output is rejected instead of corrupting a console or API response. Each PHP catalog is invalidated in OPcache before it is read, so an import never synchronizes from a compiled copy that predates the current file. Import, scan and export reject any symbolic link below a language, scan or export root.
+PHP catalog loading is output-buffered: a catalog that emits output is rejected instead of corrupting a console or API response. Each PHP catalog is invalidated in OPcache before it is read, so an import never synchronizes from a compiled copy that predates the current file. Import, scan and export reject any symbolic link below a language, scan, export or backup root. A configured root itself (and its parents) is resolved with `realpath`, so a symlinked deployment directory such as a shared `storage` is accepted.
 
 
 ## Configure output directories
@@ -210,12 +210,12 @@ Exports:
 - stage and validate every replacement before changing any target file;
 - apply sibling-file atomic replacements as one backed-up batch and restore original contents if a later operation fails;
 - preserve existing file permissions when possible;
-- leave a file that already holds its exported content in place, without a new backup;
+- leave a file that already holds its exported content in place, without a new backup, and report only files actually written in `files`, `paths` and `TranslationsExported`; `deleted_paths` lists pruned files;
 - never write outside the configured scope target.
 
 A non-dry-run export must start outside an existing transaction on the actual `TranslationEntry` connection. The service rejects an ambient catalog transaction before source synchronization, backups or file publication; its immediate filesystem result cannot be undone by a caller’s later database rollback. This applies to source and named destinations. Dry runs may simulate the export inside an ambient transaction and restore their own nested changes without publishing files.
 
-Every export performs a fresh authoritative-source read first. Export stops when that read is incomplete, including when best-effort importing is enabled, so an unreadable source file cannot be overwritten from a partial workspace.
+Every export performs a fresh authoritative-source read first, so the actor needs the `synchronize` ability as well as `export` (and `prune` when pruning). Export stops when that read is incomplete, including when best-effort importing is enabled, so an unreadable source file cannot be overwritten from a partial workspace.
 
 Export locale discovery and PHP/JSON catalog reads use the writer connection after synchronization, preventing a lagging replica from replacing current edits with stale values.
 
@@ -236,6 +236,8 @@ php artisan nvl:translations:prune \
     --target=generated \
     --dry-run
 ```
+
+`nvl:translations:prune` (`TranslationExporter::prune()`) only deletes stale files: it never rewrites current files, publishes pending database edits or marks rows synchronized. It runs the same source read as export first and needs the `export`, `prune` and `synchronize` abilities. Deleted files are backed up; the dry run lists every file it would delete. `export --prune` still resaves the selection and prunes in one batch.
 
 Pruning is constrained to the selected configured target, scopes, locales, and formats:
 
@@ -325,7 +327,7 @@ Use `nvl-translations` settings in `config/nvl-translations.php` and canonical p
 
 ## Error codes and events
 
-All recognized package failures implement `Nvl\Support\Contracts\PackageException`; only `RespondableException` opts into safe response metadata. Keep native PHP programmer errors and Laravel/SDK exceptions distinct. The optional `PackageExceptionRenderer` is registered by the host in `withExceptions`; it leaves unrelated, marker-only and non-JSON handling to the host. Its JSON envelope is `{message:string, code:string, context:object}`. Request locale is host-owned; diagnostics/previous exceptions are not public copy. Event schemas and source connections are documented in [events](docs/events.md).
+All recognized package failures implement `Nvl\Support\Contracts\PackageException`; only `RespondableException` opts into safe response metadata. Keep native PHP programmer errors and Laravel/SDK exceptions distinct. The package registers no exception renderer: hosts map its exceptions themselves in `withExceptions`. The base class is `Nvl\Translations\Exceptions\TranslationsException`; its subclasses are `InvalidTranslationInputException`, `StaleTranslationWorkspaceException`, `TranslationConflictException` and `TranslationWorkspaceLockedException`. Request locale is host-owned; diagnostics/previous exceptions are not public copy. Event schemas and source connections are documented in [events](docs/events.md).
 
 The table lists enum discriminators, including any successful codes retained for compatibility. A code is not itself an HTTP status; the throwing exception's `suggestedStatus()` is authoritative, especially legacy/custom constructors. Empty context renders as `{}`; only documented JSON-safe context is presented.
 

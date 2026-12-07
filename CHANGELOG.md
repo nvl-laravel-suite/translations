@@ -5,6 +5,13 @@ All notable changes to `nvl/translations` are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- `nvl:translations:prune` only deletes stale files. It no longer resaves every selected file, publishes pending database edits or marks rows synchronized; the dry run lists the files it would delete. The new `TranslationExporter::prune()` backs it; `export(prune: true)` keeps resaving and pruning together.
+- A configured root whose own path contains a symbolic link (for example a shared deployment `storage` holding the default backup directory) is resolved with `realpath` instead of failing every export and the doctor. Links below a root are still rejected.
+- Import treats a row without a source baseline (legacy adoption) whose non-null database value differs from the file as a conflict, so `conflict_strategy` applies instead of the file silently overwriting it.
+- Export `files`, `paths` and the `TranslationsExported` payload count only files actually written; unchanged files are no longer reported as resaved. Results and the event payload gain `deleted_paths`.
+
 ## [7.4.1] - 2026-11-17
 
 ### Fixed

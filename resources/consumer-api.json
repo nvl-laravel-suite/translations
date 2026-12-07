@@ -412,7 +412,8 @@
             "file": "src/Services/TranslationExporter.php",
             "methods": [
                 "__construct",
-                "export"
+                "export",
+                "prune"
             ],
             "properties": [],
             "constants": []

@@ -185,10 +185,10 @@ public readonly int $schemaVersion
 ```text
 final class Nvl\Translations\Events\TranslationsExported implements Nvl\Support\Contracts\DomainEvent
 public function __construct(array $result, int $schemaVersion=1): mixed
-@param array{scopes: int, locales: int, files: int, deleted: int, target: string, paths: list<string>} $result
+@param array{scopes: int, locales: int, files: int, deleted: int, target: string, paths: list<string>, deleted_paths: list<string>} $result
 public function schemaVersion(): int
 public readonly array $result
-@param array{scopes: int, locales: int, files: int, deleted: int, target: string, paths: list<string>} $result
+@param array{scopes: int, locales: int, files: int, deleted: int, target: string, paths: list<string>, deleted_paths: list<string>} $result
 public readonly int $schemaVersion
 ```
 
@@ -454,7 +454,14 @@ public function export(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enu
 @param (list<string> | TranslationSelection) $scopeTokens
 resolved @param (list<string> | Nvl\Translations\Support\TranslationSelection) $scopeTokens
 @param (list<string> | null) $locales
-@return array{scopes: int, locales: int, files: int, deleted: int, target: string, paths: list<string>}
+@return ExportResult
+resolved @return array{scopes: int, locales: int, files: int, deleted: int, target: string, paths: list<string>, deleted_paths: list<string>}
+public function prune(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, array|Nvl\Translations\Support\TranslationSelection $scopeTokens=[], ?array $locales=null, string $format="both", string $target="source", bool $dryRun=false): array
+@param (list<string> | TranslationSelection) $scopeTokens
+resolved @param (list<string> | Nvl\Translations\Support\TranslationSelection) $scopeTokens
+@param (list<string> | null) $locales
+@return ExportResult
+resolved @return array{scopes: int, locales: int, files: int, deleted: int, target: string, paths: list<string>, deleted_paths: list<string>}
 ```
 
 ## Nvl\Translations\Services\TranslationImporter

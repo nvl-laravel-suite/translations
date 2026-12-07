@@ -526,11 +526,12 @@ final class TranslationImporter
                 $fileChanged = $existing->source_hash !== null
                     && ! hash_equals($existing->source_hash, $row['source_hash']);
                 $valuesConverged = $existing->value === $row['value'];
+                $unknownBaseline = $existing->source_hash === null && $existing->value !== null;
                 $row['revision'] = $existing->revision;
                 $row['sync_status'] = 'synchronized';
                 $row['conflict_metadata'] = null;
 
-                if ($databaseChanged && $fileChanged && ! $valuesConverged) {
+                if (! $valuesConverged && (($databaseChanged && $fileChanged) || $unknownBaseline)) {
                     $conflicts++;
                     $row['conflict_metadata'] = json_encode([
                         'database_hash' => TranslationValueHash::make($existing->value),

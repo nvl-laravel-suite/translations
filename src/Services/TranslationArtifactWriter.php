@@ -108,6 +108,21 @@ final class TranslationArtifactWriter
     }
 
     /**
+     * Drop planned writes whose target already holds exactly the planned content.
+     *
+     * @param  list<ArtifactWrite>  $writes
+     * @return list<ArtifactWrite>
+     */
+    public function changedWrites(array $writes): array
+    {
+        return array_values(array_filter(
+            $writes,
+            static fn (array $write): bool => ! File::isFile($write['path'])
+                || File::get($write['path']) !== $write['content'],
+        ));
+    }
+
+    /**
      * Validate every planned artifact path and generated payload without mutation.
      *
      * @param  list<ArtifactWrite>  $writes
