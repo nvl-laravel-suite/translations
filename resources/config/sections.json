@@ -9,9 +9,7 @@
                 "discovery.modules",
                 "discovery.vendor",
                 "locks.store",
-                "migrations.enabled",
-                "ownership.keys",
-                "ownership.scoped"
+                "migrations.enabled"
             ],
             "advanced": [
                 "backup.directory",
@@ -21,7 +19,6 @@
                 "import.fail_on_error",
                 "lock.seconds",
                 "lock.wait_seconds",
-                "models.override",
                 "module_roots",
                 "paths.app",
                 "paths.vendor",

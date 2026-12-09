@@ -6,18 +6,6 @@
         "Nvl\\Translations\\Database\\Factories\\": "database/factories"
     },
     "symbols": {
-        "Nvl\\Translations\\Contracts\\TranslationOverrideRepository": {
-            "kind": "interface",
-            "file": "src/Contracts/TranslationOverrideRepository.php",
-            "methods": [
-                "export",
-                "forget",
-                "get",
-                "set"
-            ],
-            "properties": [],
-            "constants": []
-        },
         "Nvl\\Translations\\Contracts\\TranslationsAuthorization": {
             "kind": "interface",
             "file": "src/Contracts/TranslationsAuthorization.php",
@@ -310,33 +298,6 @@
                 "scope_type",
                 "source_hash",
                 "sync_status",
-                "updated_at",
-                "value"
-            ],
-            "constants": []
-        },
-        "Nvl\\Translations\\Models\\TranslationOverride": {
-            "kind": "class",
-            "file": "src/Models/TranslationOverride.php",
-            "methods": [
-                "delete",
-                "fresh",
-                "getConnectionName",
-                "getTable",
-                "newQueryForRestoration",
-                "ownershipDefinition",
-                "refresh",
-                "refreshForUpdate",
-                "save"
-            ],
-            "properties": [
-                "created_at",
-                "id",
-                "key",
-                "locale",
-                "owner_reference",
-                "owner_scope_key",
-                "revision",
                 "updated_at",
                 "value"
             ],

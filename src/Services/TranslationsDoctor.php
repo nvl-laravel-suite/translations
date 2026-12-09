@@ -5,14 +5,12 @@ declare(strict_types=1);
 namespace Nvl\Translations\Services;
 
 use Illuminate\Contracts\Cache\LockProvider;
+use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Nvl\Support\Config\PackageOptions;
 use Nvl\Support\Config\PackageStorage;
-use Nvl\Support\Ownership\Contracts\OwnershipReadiness;
-use Nvl\Support\Ownership\Services\OwnershipConstraintInspector;
-use Nvl\Support\Ownership\Services\OwnershipResourceRegistry;
 use Nvl\Translations\Contracts\TranslationsAuthorization;
 use Nvl\Translations\Definitions\Tables\TranslationsTables;
 use Nvl\Translations\Support\TranslationConfiguration;
@@ -31,10 +29,6 @@ final readonly class TranslationsDoctor
         private TranslationScopeResolver $scopes,
         private TranslationPathGuard $paths,
         private TranslationScanner $scanner,
-        private OwnershipResourceRegistry $ownership,
-        private OwnershipReadiness $readiness,
-        private OwnershipConstraintInspector $constraints,
-        private TranslationOverrideKeys $overrideKeys,
     ) {}
 
     /**
@@ -44,7 +38,6 @@ final readonly class TranslationsDoctor
     {
         return [
             ...$this->schemaChecks(),
-            ...$this->ownerOverrideChecks(),
             $this->scopeCheck(),
             $this->exportTargetsCheck(),
             $this->backupCheck(),
@@ -52,36 +45,6 @@ final readonly class TranslationsDoctor
             $this->scannerCheck(),
             $this->authorizationCheck(),
         ];
-    }
-
-    /** Inspect exact native source readiness without requiring an admitted owner.
-     * @return list<array{key:string,severity:string,passed:bool,message:string}>
-     */
-    private function ownerOverrideChecks(): array
-    {
-        $definition = $this->ownership->all()['translations.overrides'] ?? null;
-        if ($definition === null || $definition->ownership->strategy === 'unscoped') {
-            return [];
-        }
-        try {
-            $this->overrideKeys->all();
-            $model = new $definition->model;
-            $connection = $model->getConnection();
-            $probe = fn () => $this->readiness->assertActive('translations.overrides');
-            if ($connection->transactionLevel() > 0) {
-                $connection->transaction(function () use ($probe, $connection, $model): void {
-                    $probe();
-                    $this->constraints->assertUniqueIndexes($connection, $model->getTable(), [['owner_scope_key', 'key', 'locale']]);
-                });
-            } else {
-                $probe();
-                $this->constraints->assertUniqueIndexes($connection, $model->getTable(), [['owner_scope_key', 'key', 'locale']]);
-            }
-
-            return [['key' => 'ownership.overrides', 'severity' => 'error', 'passed' => true, 'message' => 'Native override storage, keys and identity uniqueness are ready.']];
-        } catch (Throwable $exception) {
-            return [['key' => 'ownership.overrides', 'severity' => 'error', 'passed' => false, 'message' => $exception->getMessage()]];
-        }
     }
 
     /**
@@ -142,8 +105,7 @@ final readonly class TranslationsDoctor
             }
 
             try {
-                $this->constraints->assertUniqueIndexes($schema->getConnection(), $table, [['identity_hash']]);
-                $hasIdentityIndex = true;
+                $hasIdentityIndex = $this->hasCompleteUniqueIdentityIndex($schema->getConnection(), $table);
             } catch (Throwable) {
                 $hasIdentityIndex = false;
             }
@@ -158,6 +120,40 @@ final readonly class TranslationsDoctor
         }
 
         return $checks;
+    }
+
+    private function hasCompleteUniqueIdentityIndex(Connection $connection, string $table): bool
+    {
+        $schemaBuilder = $connection->getSchemaBuilder();
+        $indexes = $schemaBuilder->getIndexes($table);
+        [$namespace, $logicalTable] = $schemaBuilder->parseSchemaAndTable($table, true);
+        $physical = $connection->getTablePrefix().$logicalTable;
+
+        foreach ($indexes as $index) {
+            if (! $index['unique'] || $index['columns'] !== ['identity_hash']) {
+                continue;
+            }
+
+            $complete = match ($connection->getDriverName()) {
+                'sqlite' => $connection->selectOne(
+                    'SELECT name FROM pragma_index_list(?, ?) WHERE name = ? AND partial = 0 AND "unique" = 1',
+                    [$physical, $namespace ?? 'main', $index['name']],
+                    false,
+                ) !== null,
+                'pgsql' => $connection->selectOne(
+                    'SELECT c.relname FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid WHERE i.indrelid = to_regclass(?) AND c.relname = ? AND i.indisvalid AND i.indisready AND i.indpred IS NULL AND i.indexprs IS NULL',
+                    [$connection->getQueryGrammar()->wrapTable($table), $index['name']],
+                    false,
+                ) !== null,
+                default => true,
+            };
+
+            if ($complete) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @return array{key:string, severity:string, passed:bool, message:string} */

@@ -4,14 +4,11 @@ declare(strict_types=1);
 
 namespace Nvl\Translations\Database\Factories;
 
-use Illuminate\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
-use Nvl\Support\Ownership\Services\OwnershipResourceRegistry;
 
 /**
- * Checks fixture identities against native persistence and ownership admission.
+ * Checks fixture identities against native persistence.
  *
  * @internal
  */
@@ -38,10 +35,6 @@ final class FactoryGuard
         if ($parent->getConnection() !== $child->getConnection()) {
             throw new InvalidArgumentException('Factory parents and children require the same effective connection.');
         }
-        $container = Container::getInstance();
-        $registry = $container->make(OwnershipResourceRegistry::class);
-        $resource = $registry->forModel($parent);
-        $container->make(OwnershipBoundary::class)->assertRecord($parent, $resource->key);
     }
 
     private function __construct() {}

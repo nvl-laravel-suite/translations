@@ -1,6 +1,6 @@
 ---
 name: nvl-translations
-description: Use when scanning Laravel string usage, editing a revisioned translation catalog, synchronizing PHP/JSON language files, exporting artifacts or managing native owner copy overrides.
+description: Use when scanning Laravel string usage, editing a revisioned translation catalog, synchronizing PHP/JSON language files or exporting artifacts.
 ---
 
 # NVL Translations
@@ -13,9 +13,9 @@ The host owns HTTP editors, routes, DTOs, frontend types and permission policy.
 
 - [Installation](references/installation.md): migrations, providers, publication and configuration.
 - [API](references/api.md): service signatures, criteria, results, policy and model contracts.
-- [Usage](references/usage.md): trusted scopes/targets, import/edit/export/scan and owner overrides.
+- [Usage](references/usage.md): trusted scopes/targets, import/edit/export/scan and operational commands.
 
-Read the source-workspace or owner-override recipe before choosing authority/context.
+Read the source-workspace recipe before choosing authority/context.
 
 ## Choose the capability
 
@@ -25,7 +25,6 @@ Read the source-workspace or owner-override recipe before choosing authority/con
 | Import selected language files | `TranslationImporter` |
 | Publish validated artifacts | `TranslationExporter` |
 | Record literal source usage | `TranslationScanner` |
-| Per-owner literal copy | `TranslationOverrideRepository` |
 | Deployment diagnostics | `TranslationsDoctor` and native commands |
 
 ## Source workspace policy
@@ -34,7 +33,6 @@ Pass an explicit persisted Eloquent `Authenticatable` or deliberately authorized
 Bind `TranslationsAuthorization`, or configure the human Gate ability; default access is denied.
 Canonical writer storage reloads actors before policy; dirty attributes/loaded relations cannot grant access.
 CLI background actors require the same explicit host policy binding.
-Workspace operations are unavailable inside owner/public-site execution.
 Source scopes are configured tokens: `app`, `module:name`, `vendor:package`, `custom:name`.
 Paths and named export targets are trusted host configuration, never arbitrary request paths.
 Keep PHP groups and JSON full-string identities separate.
@@ -51,16 +49,6 @@ An incomplete source read blocks export; symlink/path escapes reject.
 Non-dry-run export must start outside a transaction on the actual catalog connection.
 Dry runs publish no files and restore their own simulated database changes.
 File rollback is best effort after failure; database rollback cannot undo a previously published filesystem result.
-
-## Owner copy and model choice
-
-Owner overrides require optional native Ownership, admitted owner context and literal configured `ownership.keys`.
-Use revision zero to create; positive exact revisions update/delete on the actual model connection.
-Configure `models.override` before provider boot for a compatible `TranslationOverride` subclass.
-Preserve native ownership, identity, casts, lifecycle hooks and unique owner/key/locale schema.
-Owner exports are private and return identity, disk/path, hash and size.
-Unowned source operations remain usable with Ownership physically absent.
-Do not use the retired Tenancy bridge or source workspace calls to edit owner copy.
 
 ## Bounds, operations and verification
 

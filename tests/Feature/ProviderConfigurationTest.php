@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Illuminate\Auth\Access\AuthorizationException;
 use Nvl\Support\Enums\SystemActor;
-use Nvl\Translations\Contracts\TranslationOverrideRepository;
 use Nvl\Translations\Contracts\TranslationsAuthorization;
 use Nvl\Translations\Enums\TranslationsAbility;
 use Nvl\Translations\Providers\TranslationsServiceProvider;
@@ -39,7 +38,6 @@ test('the published configuration declares the documented catalog connection', f
 
 test('consumer service bindings survive package provider registration', function (): void {
     $contracts = [
-        TranslationOverrideRepository::class,
         TranslationsAuthorization::class,
         TranslationImporter::class,
         TranslationScanner::class,

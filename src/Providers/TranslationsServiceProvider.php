@@ -5,12 +5,9 @@ declare(strict_types=1);
 namespace Nvl\Translations\Providers;
 
 use Illuminate\Support\ServiceProvider;
-use Nvl\Ownership\Services\OwnershipAdoptionRegistry;
 use Nvl\Support\Adoption\AdoptionRegistry;
 use Nvl\Support\Doctor\PackageDoctorContributor;
 use Nvl\Support\Globals\GlobalNames;
-use Nvl\Support\Ownership\Contracts\OwnershipIntegratedProvider;
-use Nvl\Support\Ownership\Services\OwnershipResourceRegistry;
 use Nvl\Support\Providers\SupportServiceProvider;
 use Nvl\Support\Traits\MergesPackageConfiguration;
 use Nvl\Support\Traits\RegistersNamespacedResources;
@@ -22,20 +19,15 @@ use Nvl\Translations\Console\Commands\TranslationsPruneCommand;
 use Nvl\Translations\Console\Commands\TranslationsScanCommand;
 use Nvl\Translations\Console\Commands\TranslationsStatusCommand;
 use Nvl\Translations\Console\Commands\TranslationsUnusedCommand;
-use Nvl\Translations\Contracts\TranslationOverrideRepository;
 use Nvl\Translations\Contracts\TranslationsAuthorization;
-use Nvl\Translations\Ownership\TranslationsAdoptionAdapter;
-use Nvl\Translations\Ownership\TranslationsResourceRegistrar;
 use Nvl\Translations\Services\ConfiguredTranslationsAuthorization;
-use Nvl\Translations\Services\DatabaseTranslationOverrideRepository;
-use Nvl\Translations\Services\TranslationOverrideModels;
 use Nvl\Translations\Services\TranslationProcessLock;
 use Nvl\Translations\Services\TranslationsDoctor;
 
 /**
  * Registers the translation workspace package and its optional management API.
  */
-final class TranslationsServiceProvider extends ServiceProvider implements OwnershipIntegratedProvider
+final class TranslationsServiceProvider extends ServiceProvider
 {
     use MergesPackageConfiguration;
     use RegistersNamespacedResources;
@@ -75,16 +67,7 @@ final class TranslationsServiceProvider extends ServiceProvider implements Owner
 
         $this->app->register(SupportServiceProvider::class);
         $this->mergePackageConfiguration(__DIR__.'/../../config/nvl-translations.php', 'translations');
-        $this->app->singletonIf(TranslationOverrideModels::class);
         $this->app->singletonIf(TranslationProcessLock::class);
-        $this->app->scopedIf(TranslationOverrideRepository::class, DatabaseTranslationOverrideRepository::class);
-        $this->app->booted(function (): void {
-            $owned = config('nvl-ownership.enabled') === true && config('nvl-translations.ownership.scoped') === true;
-            $this->app->make(TranslationsResourceRegistrar::class)->register($this->app->make(OwnershipResourceRegistry::class), $owned);
-            if ($this->app->bound(OwnershipAdoptionRegistry::class)) {
-                $this->app->make(OwnershipAdoptionRegistry::class)->register('translations', TranslationsAdoptionAdapter::class);
-            }
-        });
 
         $this->app->bindIf(
             TranslationsAuthorization::class,

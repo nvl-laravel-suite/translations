@@ -13,8 +13,6 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Nvl\Support\Enums\SystemActor;
-use Nvl\Support\Ownership\Exceptions\OwnershipViolation;
-use Nvl\Translations\Contracts\TranslationOverrideRepository;
 use Nvl\Translations\Contracts\TranslationsAuthorization;
 use Nvl\Translations\Enums\TranslationsAbility;
 use Nvl\Translations\Exceptions\InvalidTranslationInputException;
@@ -614,13 +612,6 @@ test('doctor requires service authorization even without consumer routes', funct
 
     $checks = collect(app(TranslationsDoctor::class)->inspect())->keyBy('key');
     expect($checks['binding.authorization']['passed'])->toBeFalse();
-});
-
-test('owner overrides reject unadmitted use before touching optional storage', function (): void {
-    config(['nvl-translations.ownership.keys' => ['messages.used']]);
-
-    expect(fn () => app(TranslationOverrideRepository::class)->get(SystemActor::Background, 'messages.used', 'en'))
-        ->toThrow(OwnershipViolation::class);
 });
 
 test('doctor inspects the configured catalog connection', function (): void {

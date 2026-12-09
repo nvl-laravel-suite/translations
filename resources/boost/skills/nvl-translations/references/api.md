@@ -6,7 +6,6 @@ Search for the relevant fully qualified service or contract and read only its ma
 
 ## Symbols
 
-- `Nvl\Translations\Contracts\TranslationOverrideRepository`
 - `Nvl\Translations\Contracts\TranslationsAuthorization`
 - `Nvl\Translations\Database\Factories\TranslationEntryFactory`
 - `Nvl\Translations\Database\Factories\TranslationScanRunFactory`
@@ -26,7 +25,6 @@ Search for the relevant fully qualified service or contract and read only its ma
 - `Nvl\Translations\Exceptions\TranslationWorkspaceLockedException`
 - `Nvl\Translations\Exceptions\TranslationsException`
 - `Nvl\Translations\Models\TranslationEntry`
-- `Nvl\Translations\Models\TranslationOverride`
 - `Nvl\Translations\Models\TranslationScanRun`
 - `Nvl\Translations\Models\TranslationUsage`
 - `Nvl\Translations\Services\TranslationCatalog`
@@ -35,17 +33,6 @@ Search for the relevant fully qualified service or contract and read only its ma
 - `Nvl\Translations\Services\TranslationImporter`
 - `Nvl\Translations\Services\TranslationScanner`
 - `Nvl\Translations\Support\TranslationSelection`
-
-## Nvl\Translations\Contracts\TranslationOverrideRepository
-
-```text
-interface Nvl\Translations\Contracts\TranslationOverrideRepository
-public abstract function export(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, string $disk): array
-@return array{owner: array<string, mixed>, disk: string, path: string, sha256: string, size: int}
-public abstract function forget(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, string $key, string $locale, int $expectedRevision): void
-public abstract function get(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, string $key, string $locale): ?string
-public abstract function set(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, string $key, string $locale, string $value, int $expectedRevision): void
-```
 
 ## Nvl\Translations\Contracts\TranslationsAuthorization
 
@@ -331,39 +318,6 @@ resolved @property Nvl\Translations\Enums\TranslationSyncStatus $sync_status
 @property (CarbonImmutable | null) $updated_at
 resolved @property (Carbon\CarbonImmutable | null) $updated_at
 @property (string | null) $value
-```
-
-## Nvl\Translations\Models\TranslationOverride
-
-```text
-class Nvl\Translations\Models\TranslationOverride extends Illuminate\Database\Eloquent\Model implements Nvl\Support\Ownership\Contracts\Ownable
-public function delete(): mixed
-@return ($this is Pivot ? (bool | int | null) : (bool | null))
-resolved @return ($this is Illuminate\Database\Eloquent\Relations\Pivot ? (bool | int | null) : (bool | null))
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
-public function getConnectionName(): ?string
-public function getTable(): string
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Translations\Models\TranslationOverride>
-public static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
-public function refresh(): static
-public function refreshForUpdate(): static
-public function save(array $options=[]): bool
-@param array<string, mixed> $options
-@property (CarbonImmutable | null) $created_at
-resolved @property (Carbon\CarbonImmutable | null) $created_at
-@property string $id
-@property string $key
-@property string $locale
-@property (string | null) $owner_reference
-@property (string | null) $owner_scope_key
-@property int $revision
-@property (CarbonImmutable | null) $updated_at
-resolved @property (Carbon\CarbonImmutable | null) $updated_at
-@property string $value
 ```
 
 ## Nvl\Translations\Models\TranslationScanRun

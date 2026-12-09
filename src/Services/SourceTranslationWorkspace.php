@@ -9,24 +9,20 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Nvl\Support\Auth\CanonicalActorResolver;
 use Nvl\Support\Enums\SystemActor;
-use Nvl\Support\Ownership\Enums\OwnershipContextMode;
-use Nvl\Support\Ownership\Exceptions\OwnershipViolation;
-use Nvl\Support\Ownership\Services\OwnershipContextResolver;
 use Nvl\Translations\Contracts\TranslationsAuthorization;
 use Nvl\Translations\Enums\TranslationsAbility;
 use Nvl\Translations\Models\TranslationEntry;
 
 /**
- * Keeps source-code catalog tooling outside owner execution and owner copy persistence.
+ * Authorizes source-code catalog operations with canonical actor resolution.
  *
  * @internal
  */
 final readonly class SourceTranslationWorkspace
 {
-    /** Resolve current native state at each operation and admit the unowned source workspace. */
-    public function __construct(private OwnershipContextResolver $ownership, private TranslationsAuthorization $authorization, private CanonicalActorResolver $actors) {}
+    public function __construct(private TranslationsAuthorization $authorization, private CanonicalActorResolver $actors) {}
 
-    /** Deny before catalog or filesystem access from any admitted owner or public site. */
+    /** Authorize catalog or filesystem access for the given actor and ability. */
     public function authorize(Authenticatable|SystemActor $actor, TranslationsAbility $ability, ?TranslationEntry $entry = null): void
     {
         if ($actor instanceof Authenticatable) {
@@ -36,12 +32,5 @@ final readonly class SourceTranslationWorkspace
             $actor = $this->actors->resolve($actor);
         }
         $this->authorization->authorize($ability, $actor, $entry);
-        $snapshot = $this->ownership->current()->snapshot();
-        if ($snapshot->mode === OwnershipContextMode::Disabled) {
-            return;
-        }
-        if ($snapshot->publicSite !== null || ! in_array($snapshot->mode, [OwnershipContextMode::Unresolved, OwnershipContextMode::Central], true)) {
-            throw new OwnershipViolation('Source translation tooling is unavailable inside owner execution.');
-        }
     }
 }

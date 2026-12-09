@@ -2,9 +2,9 @@
 
 See [installation](installation.md) for provider/migration/publishing configuration and [API](api.md) for complete signatures, criteria and outputs.
 
-## Separate source workspace from owner copy
+## Authorize the source workspace
 
-The source workspace edits application/module/vendor/custom PHP/JSON catalogs in central or unowned execution. It is unavailable from an admitted owner or public-site scope. Per-owner copy uses `TranslationOverrideRepository` in an admitted native owner scope. Do not use source exports as an owner override mechanism.
+The source workspace edits application/module/vendor/custom PHP/JSON catalogs.
 
 Bind `TranslationsAuthorization::authorize(TranslationsAbility $ability, Authenticatable|SystemActor $actor, ?TranslationEntry $entry = null): void`, or configure `nvl-translations.authorization.ability` for the host's human Gate. Default access is denied and a background enum needs explicit host permission. These APIs require persisted Eloquent actors (or explicit system actors); the service reloads canonical actor storage, so dirty attributes, deleted actors or altered model storage cannot grant authority.
 
@@ -95,24 +95,6 @@ Workspace locking uses configured `locks.store` (or the host cache default), `lo
 
 `TranslationCatalog::unused($actor, ['app'], days: 30)` returns a native unused report; `nvl:translations:unused --help` describes CLI output/selection. Successful scans prune history older than positive `scan.retention_days` (default 30). Latest-scan reporting uses the run marker rather than stale hits and keeps PHP/JSON identities separate. Scanning is a heuristic input to review, not proof a dynamic string can be safely deleted.
 
-## Native owner overrides
-
-Before provider boot configure literal keys, for example `nvl-translations.ownership.keys=['checkout.title']`, and optionally `models.override` with a compatible subclass of `TranslationOverride`. The host provisions/adopts native owner storage and enters its admitted owner runner. A null context, tenant-named column or legacy bridge grants nothing. Preserve unique `(owner_scope_key,key,locale)` identity and required model casts/lifecycle hooks.
-
-Inside that authorized context, for a key/locale known to be absent:
-
-```php
-use Nvl\Translations\Contracts\TranslationOverrideRepository;
-
-$overrides = app(TranslationOverrideRepository::class);
-$overrides->set($actor, 'checkout.title', 'en', 'Checkout', 0);
-$text = $overrides->get($actor, 'checkout.title', 'en');
-```
-
-Zero asserts creation and produces revision one; concurrent existing data rejects. Later writes/deletes require the exact positive revision supplied by the host's authorized revision-aware projection; `get` returns only `?string`, not a revision record. `set`/`forget` return void, lock on the configured model connection and preserve hooks/casts. Values must be valid UTF-8 strings; deletion uses `forget`, not null. Literal keys are bounded and cannot contain wildcards or file path separators.
-
-`export($actor, $privateDisk)` returns `owner`, `disk`, `path`, `sha256`, `size` for a private owner artifact. The host chooses the trusted disk and download authorization. Optional native Ownership can be physically absent for source operations; owner overrides require its native authority rather than silent global fallback.
-
 ## Errors and verification
 
-Handle invalid native input, source/path/configuration failures, workspace lock contention, `TranslationConflictException`, stale workspace revisions and authorization failures at the application boundary. Test real PHP/JSON round trips, UTF-8/nulls, conflicts, missing markers, stale revisions, writer-source reads, staging/rollback and containment. Test actor revocation and private owner scope with configured models. Use focused host tests during iteration; no package HTTP routes or Data/TypeScript runtime are required.
+Handle invalid native input, source/path/configuration failures, workspace lock contention, `TranslationConflictException`, stale workspace revisions and authorization failures at the application boundary. Test real PHP/JSON round trips, UTF-8/nulls, conflicts, missing markers, stale revisions, writer-source reads, staging/rollback and containment. Test actor revocation with configured models. Use focused host tests during iteration; no package HTTP routes or Data/TypeScript runtime are required.
