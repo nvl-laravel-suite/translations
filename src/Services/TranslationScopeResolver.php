@@ -39,11 +39,11 @@ final class TranslationScopeResolver
             ),
         ];
 
-        if ((bool) config('nvl-translations.discovery.modules', true)) {
+        if ((bool) config('nvl-translations.discovery.modules', false)) {
             $scopes = [...$scopes, ...$this->discoverModuleScopes()];
         }
 
-        if ((bool) config('nvl-translations.discovery.vendor', true)) {
+        if ((bool) config('nvl-translations.discovery.vendor', false)) {
             $scopes = [...$scopes, ...$this->discoverVendorScopes()];
         }
 
@@ -228,7 +228,7 @@ final class TranslationScopeResolver
 
         if (count($matches) > 1) {
             throw new TranslationsException(
-                "Translation namespace [{$namespace}] is ambiguous; configure translations.scan.namespaces.",
+                "Translation namespace [{$namespace}] is ambiguous; configure nvl-translations.scan.namespaces.",
             );
         }
 
@@ -264,7 +264,7 @@ final class TranslationScopeResolver
         $configuredRoots = config('nvl-translations.module_roots', []);
 
         if (! is_array($configuredRoots)) {
-            throw new TranslationsException('translations.module_roots must be a list of absolute directories.');
+            throw new TranslationsException('nvl-translations.module_roots must be a list of absolute directories.');
         }
 
         $scopes = [];
@@ -272,7 +272,7 @@ final class TranslationScopeResolver
         foreach ($configuredRoots as $configuredRoot) {
             if (! is_string($configuredRoot) || trim($configuredRoot) === '') {
                 throw new TranslationsException(
-                    'Every translations.module_roots item must be a non-empty absolute path.',
+                    'Every nvl-translations.module_roots item must be a non-empty absolute path.',
                 );
             }
 
@@ -348,7 +348,7 @@ final class TranslationScopeResolver
         $configured = config('nvl-translations.custom_scopes', []);
 
         if (! is_array($configured)) {
-            throw new TranslationsException('translations.custom_scopes must be an associative name-to-path map.');
+            throw new TranslationsException('nvl-translations.custom_scopes must be an associative name-to-path map.');
         }
 
         $scopes = [];
@@ -409,7 +409,7 @@ final class TranslationScopeResolver
         $configured = config('nvl-translations.scan.namespaces', []);
 
         if (! is_array($configured)) {
-            throw new TranslationsException('translations.scan.namespaces must be a namespace-to-scope map.');
+            throw new TranslationsException('nvl-translations.scan.namespaces must be a namespace-to-scope map.');
         }
 
         $normalized = [];
@@ -420,7 +420,7 @@ final class TranslationScopeResolver
                 || ! is_string($token)
                 || trim($token) === '') {
                 throw new TranslationsException(
-                    'Every translations.scan.namespaces item requires a non-empty alias and scope token.',
+                    'Every nvl-translations.scan.namespaces item requires a non-empty alias and scope token.',
                 );
             }
 

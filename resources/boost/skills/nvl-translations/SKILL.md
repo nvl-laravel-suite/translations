@@ -57,5 +57,5 @@ Scanner paths/extensions/patterns and retention are host configuration; dynamic 
 Use a shared atomic lock store for concurrent workspace workers and inspect actual lock settings in installation.
 Run native `sync`, `export --dry-run`, `scan`, `status`, `unused` and `doctor` commands as relevant.
 Pruning is explicit and constrained to selected scopes/locales/formats/target.
-Test conflicts, revisions, nulls, containment, rollback/recovery, current actor admission and private overrides.
+Test conflicts, revisions, nulls, containment, rollback/recovery and current actor admission.
 Run affected host tests; no package HTTP transport or TypeScript generation is implied.

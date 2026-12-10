@@ -266,7 +266,7 @@ final readonly class TranslationsDoctor
             $configured = config('nvl-translations.export_targets', []);
 
             if (! is_array($configured)) {
-                throw new RuntimeException('translations.export_targets must be an associative target map.');
+                throw new RuntimeException('nvl-translations.export_targets must be an associative target map.');
             }
 
             $scopes = $this->scopes->discoverScopes();
@@ -274,7 +274,7 @@ final readonly class TranslationsDoctor
 
             foreach (array_keys($configured) as $target) {
                 if (! is_string($target)) {
-                    throw new RuntimeException('Every translations.export_targets key must be a string.');
+                    throw new RuntimeException('Every nvl-translations.export_targets key must be a string.');
                 }
 
                 if ($target === 'source') {

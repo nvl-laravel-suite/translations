@@ -400,7 +400,7 @@ test('commands reject every ambiguous or unsafe option before doing work', funct
         ->expectsOutput('Invalid --format option. Allowed values: php, json, both.')
         ->assertFailed();
     $this->artisan('nvl:translations:export', ['--target' => ' '])
-        ->expectsOutput('The --target option must name a configured translations.export_targets entry.')
+        ->expectsOutput('The --target option must name a configured nvl-translations.export_targets entry.')
         ->assertFailed();
     $this->artisan('nvl:translations:export', ['--output' => 'yaml'])
         ->expectsOutput('Invalid --output option. Allowed values: text, json.')
@@ -419,7 +419,7 @@ test('commands reject every ambiguous or unsafe option before doing work', funct
         '--dry-run' => true,
         '--target' => ' ',
     ])
-        ->expectsOutput('The --target option must name a configured translations.export_targets entry.')
+        ->expectsOutput('The --target option must name a configured nvl-translations.export_targets entry.')
         ->assertFailed();
 
     $this->artisan('nvl:translations:unused', ['--days' => -1])

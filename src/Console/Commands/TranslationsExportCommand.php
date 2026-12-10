@@ -55,7 +55,7 @@ final class TranslationsExportCommand extends Command
 
         $target = trim((string) $this->option('target'));
         if ($target === '') {
-            $this->error('The --target option must name a configured translations.export_targets entry.');
+            $this->error('The --target option must name a configured nvl-translations.export_targets entry.');
 
             return self::FAILURE;
         }

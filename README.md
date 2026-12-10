@@ -1,6 +1,6 @@
 # NVL Translations
 
-Native Laravel 13 translation catalog scanning, editing, import and export. Requires PHP 8.4 and `nvl/core:^7.3`; `nvl/ownership:^7.0` optionally isolates owner copy overrides. Use `nvl/translatable` for localized Eloquent content.
+Native Laravel 13 translation catalog scanning, editing, import and export. Requires PHP 8.4 and `nvl/core:^8.0`. Use `nvl/translatable` for localized Eloquent content.
 Eloquent actors are reloaded from their class-defined canonical storage before source-workspace policies inspect them. Dirty keys, altered storage, detached actors and unavailable rows reject; caller attributes and loaded relations do not carry policy privileges. These entry points retain their persisted Eloquent-actor requirement; the host policy still decides access. Explicit system actors remain subject to that policy.
 
 
@@ -21,20 +21,16 @@ $unused = $catalog->unused($actor, ['app'], days: 30);
 
 Import and export use configured scope tokens and named destinations, never arbitrary caller paths. Export returns an array summary plus actual artifact paths; a batch can contain multiple PHP and JSON files. Scanning uses configured source roots. Catalog criteria allow `scope_type`, `scope_name`, `locale`, `format`, `group`, `key`, `key_contains`, `search`, `missing_value`, `changed_since_import`, `is_missing`, and `sort`. String fields accept exact strings or lists; `key_contains` matches a literal fragment without regard to letter case; state fields require booleans. Sorts are allowlisted and tied by ID. An entry identifier that is not a UUID is reported as not found.
 
-`TranslationOverrideRepository` provides `get($actor, $key, $locale)`, `set($actor, $key, $locale, $value, $expectedRevision)`, `forget($actor, $key, $locale, $expectedRevision)` and `export($actor, $disk)` inside an admitted native owner context. Exports are private and return owner identity, disk, path, SHA-256 and size. Revision zero creates an override; positive revisions perform conditional changes. Configure literal `ownership.keys` and the optional override model before provider boot. Native adoption accepts reviewed mappings over populated native storage. The global catalog migrations intentionally omit the optional override table: reviewed Ownership adoption creates its captured storage and constraints before activation. Column or pivot override models require host-supplied schema. Running only the catalog migrations does not enable owner override operations.
-
-Every override operation reloads authenticated actors from canonical writer storage before policy evaluation. Override values must be valid UTF-8. Revision-checked updates and deletes lock on the configured model connection and preserve model casts and lifecycle hooks, including rejection and caller rollback.
-
 HTTP controllers, requests, editor projections, select options and frontend types belong to applications. The package publishes no management routes or consumer type metadata. Active HTTP regression fixtures demonstrate application adaptation under `tests/Fixtures` and are excluded from the package archive.
 
 ## Installation
 
 ```bash
-composer require nvl/translations:^7.0
+composer require nvl/translations:^8.0
 php artisan migrate
 ```
 
-Configure `config/nvl-translations.php` and choose one migration owner: automatic loading (`migrations.enabled=true`), or published host migrations with automatic loading disabled. CLI workflows use `SystemActor::Background` and require the same explicit host policy as native calls. Source workspace operations are unavailable inside owner or public-site execution.
+Configure `config/nvl-translations.php` and choose one migration owner: automatic loading (`migrations.enabled=true`), or published host migrations with automatic loading disabled. CLI workflows use `SystemActor::Background` and require the same explicit host policy as native calls.
 
 ## File formats
 

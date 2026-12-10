@@ -182,6 +182,26 @@ test('mail is an application group convention and no longer an overlapping scope
         ->toThrow(TranslationsException::class, 'Unknown translation scope');
 });
 
+test('module and vendor discovery default to false when discovery config keys are omitted', function (): void {
+    $moduleRoot = $this->catalogRoot.'/default-modules';
+    $vendorRoot = $this->catalogRoot.'/default-vendor';
+    File::ensureDirectoryExists($moduleRoot.'/Billing/lang');
+    File::ensureDirectoryExists($vendorRoot.'/acme');
+
+    $configured = config('nvl-translations');
+    unset($configured['discovery']);
+    $configured['module_roots'] = [$moduleRoot];
+    $configured['paths']['vendor'] = $vendorRoot;
+    config(['nvl-translations' => $configured]);
+
+    $tokens = array_map(
+        static fn ($scope): string => $scope->token(),
+        app(TranslationScopeResolver::class)->discoverScopes(),
+    );
+
+    expect($tokens)->toBe(['app']);
+});
+
 test('duplicate discovered scope names and overlapping export destinations fail fast', function (): void {
     $firstRoot = $this->catalogRoot.'/modules-a';
     $secondRoot = $this->catalogRoot.'/modules-b';

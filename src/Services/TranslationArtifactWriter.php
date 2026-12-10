@@ -297,7 +297,7 @@ final class TranslationArtifactWriter
 
         if (! is_string($configuredDirectory) || trim($configuredDirectory) === '') {
             throw new TranslationsException(
-                'translations.backup.directory must be an absolute directory.',
+                'nvl-translations.backup.directory must be an absolute directory.',
             );
         }
 

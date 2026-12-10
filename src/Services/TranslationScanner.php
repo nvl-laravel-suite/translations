@@ -349,7 +349,7 @@ final class TranslationScanner
         $configured = config('nvl-translations.scan.patterns', []);
 
         if (! is_array($configured)) {
-            throw new TranslationsException('translations.scan.patterns must be a list of regular expressions.');
+            throw new TranslationsException('nvl-translations.scan.patterns must be a list of regular expressions.');
         }
 
         $patterns = array_values(array_filter(
@@ -358,7 +358,7 @@ final class TranslationScanner
         ));
 
         if ($patterns === []) {
-            throw new TranslationsException('translations.scan.patterns must contain at least one pattern.');
+            throw new TranslationsException('nvl-translations.scan.patterns must contain at least one pattern.');
         }
 
         foreach ($patterns as $pattern) {
@@ -380,7 +380,7 @@ final class TranslationScanner
         $configured = config('nvl-translations.scan.extensions', []);
 
         if (! is_array($configured)) {
-            throw new TranslationsException('translations.scan.extensions must be a list of file extensions.');
+            throw new TranslationsException('nvl-translations.scan.extensions must be a list of file extensions.');
         }
 
         $extensions = [];
@@ -402,7 +402,7 @@ final class TranslationScanner
         }
 
         if ($extensions === []) {
-            throw new TranslationsException('translations.scan.extensions must contain at least one extension.');
+            throw new TranslationsException('nvl-translations.scan.extensions must contain at least one extension.');
         }
 
         return array_values(array_unique($extensions));
@@ -418,7 +418,7 @@ final class TranslationScanner
         $configured = config('nvl-translations.scan.paths', []);
 
         if (! is_array($configured)) {
-            throw new TranslationsException('translations.scan.paths must be a list of absolute directories.');
+            throw new TranslationsException('nvl-translations.scan.paths must be a list of absolute directories.');
         }
 
         $roots = [];
@@ -426,7 +426,7 @@ final class TranslationScanner
         foreach ($configured as $path) {
             if (! is_string($path) || trim($path) === '') {
                 throw new TranslationsException(
-                    'Every translations.scan.paths item must be a non-empty absolute path.',
+                    'Every nvl-translations.scan.paths item must be a non-empty absolute path.',
                 );
             }
 

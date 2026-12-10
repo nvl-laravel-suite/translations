@@ -1,6 +1,14 @@
-# Upgrading NVL Translations to Light
+# Upgrading NVL Translations
 
-Upgrade the selected dependency graph together to 7.x on Laravel 13 and Testbench 11.
+## 8.0.0
+
+Upgrade the selected dependency graph together to `^8.0` on PHP 8.4, Laravel 13, and `nvl/core:^8.0` (Testbench 11 for package tests).
+
+- `nvl/ownership` integration and `TranslationOverrideRepository` have been removed; catalog management remains source-workspace scoped and authorized through `TranslationsAuthorization`.
+- `TranslationScopeResolver` now defaults omitted `nvl-translations.discovery.modules` and `nvl-translations.discovery.vendor` keys to `false`, matching `config/nvl-translations.php`.
+- Configuration error messages now reference the canonical `nvl-translations.*` option keys.
+
+## Historical 7.x notes
 
 Replace Action/DTO contracts with `TranslationImporter::import`, `TranslationExporter::export`, `TranslationScanner::scan`, and `TranslationCatalog::{paginate,update,statistics,unused}`. Inputs use native scalars and documented arrays; update requires the `value` key (nullable) and a positive `expected_revision`. Pass an explicit persisted `Authenticatable` or `SystemActor` and bind the host authorization policy. A system identity grants no permission by itself.
 
